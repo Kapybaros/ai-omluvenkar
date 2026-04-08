@@ -1,0 +1,41 @@
+version: "3.9"
+
+services:
+
+  # ── 1. Ollama – the local LLM engine ──────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    # Persist downloaded models so you don't re-download them on every restart
+    volumes:
+      - ollama_data:/root/.ollama
+    # Ollama's API listens on 11434 inside the container.
+    # We don't need to expose it to the host, only to the Flask app.
+    networks:
+      - excuse_net
+    restart: unless-stopped
+
+  # ── 2. Flask web app – the AI Omluvenkář ──────────────────────────────────
+  web:
+    build: .                      # Build from our Dockerfile in this folder
+    container_name: excuse_web
+    ports:
+      - "5005:5005"               # host:container  →  visit http://tobik.skola.test:5005
+    environment:
+      # Tell Flask where Ollama lives (use the service name as hostname)
+      - OLLAMA_URL=http://ollama:11434
+      - MODEL_NAME=phi3           # Change to "llama3" if you prefer
+    depends_on:
+      - ollama                    # Start Ollama before Flask
+    networks:
+      - excuse_net
+    restart: unless-stopped
+
+# ── Shared network so the containers can talk to each other ─────────────────
+networks:
+  excuse_net:
+    driver: bridge
+
+# ── Named volume for Ollama model storage ───────────────────────────────────
+volumes:
+  ollama_data:
